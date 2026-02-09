@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import type WebSocket from "ws";
-import { GAME_OVER, INIT_GAME } from "./message.js";
+import { GAME_OVER, INIT_GAME, MOVE } from "./message.js";
 
 //Main game logic will be here
 export class Game{
@@ -32,33 +32,42 @@ export class Game{
         from : string;
         to : string;
     }){
+        // Check if it's the correct player's turn
+        // Even number of moves = white's turn (player1), odd = black's turn (player2)
         if (this.board.moves().length % 2 === 0 && socket !== this.player1){
-            return;
+            return; // Not white's turn
         }
 
-        if (this.board.moves().length % 2 === 0 && socket !== this.player2){
-            return;
+        if (this.board.moves().length % 2 === 1 && socket !== this.player2){
+            return; // Not black's turn  
         }
-
 
         try{
             this.board.move(move);
         }catch(error){
-            console.error();
+            console.error("Invalid move:", error);
+            return; // Don't process invalid moves
         }
 
+        // Send move to both players
+        const moveMessage = JSON.stringify({
+            type: MOVE,
+            payload: move
+        });
+        
+        this.player1.send(moveMessage);
+        this.player2.send(moveMessage);
+
+        // Check if game is over after the move
         if(this.board.isGameOver()){
-            this.player1.send(JSON.stringify({
+            const gameOverMessage = JSON.stringify({
                 type : GAME_OVER, 
                 payload: {
-                    winner : this.board.turn() == "w" ? "black": "white"
+                    winner : this.board.turn() === "w" ? "black": "white"
                 }
-            })); 
-        } else {
-            this.player2.send(JSON.stringify({
-                type : GAME_OVER, 
-                payload : move
-            }));
+            });
+            this.player1.send(gameOverMessage);
+            this.player2.send(gameOverMessage);
         }
-        }
+    }
 }

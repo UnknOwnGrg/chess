@@ -40,7 +40,14 @@ export class GameManager{
 
 
             if(message.type === MOVE){
-
+                // Find the game this socket is part of
+                const game = this.games.find(game => 
+                    game.player1 === socket || game.player2 === socket
+                );
+                
+                if (game) {
+                    game.makeMove(socket, message.payload);
+                }
             }
             
         });
